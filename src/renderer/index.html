@@ -31,6 +31,7 @@
             <select id="provider-input">
               <option value="openai">OpenAI</option>
               <option value="gemini">Gemini (OpenAI-compatible)</option>
+              <option value="openai-compatible">OpenAI-compatible (Custom)</option>
             </select>
           </label>
 
@@ -45,7 +46,23 @@
           <input id="api-key-input" type="password" placeholder="sk-..." />
         </label>
 
+        <label class="field" id="base-url-field" hidden>
+          <span>Base URL</span>
+          <input id="base-url-input" type="text" placeholder="https://api.x.ai/v1" />
+          <small class="field-hint">
+            Use an OpenAI-compatible endpoint like xAI Grok at <code>https://api.x.ai/v1</code> or Groq at <code>https://api.groq.com/openai/v1</code>.
+          </small>
+        </label>
+
         <div class="field-grid field-grid-compact">
+          <label class="field">
+            <span>Automation</span>
+            <select id="automation-backend-input">
+              <option value="powershell">PowerShell / Win32</option>
+              <option value="packages">npm/bun packages</option>
+            </select>
+          </label>
+
           <label class="field">
             <span>Max turns</span>
             <input id="max-turns-input" type="number" min="1" max="50" value="20" />
@@ -57,10 +74,19 @@
           <span>Allow web search when the UI is unclear</span>
         </label>
 
+        <section class="tool-panel">
+          <div class="field">
+            <span>Enabled tools</span>
+            <div id="tool-toggle-list" class="tool-toggle-list"></div>
+          </div>
+        </section>
+
         <div class="button-row">
           <button id="run-button" class="primary">Run Agent</button>
           <button id="stop-button" class="secondary" disabled>Stop</button>
         </div>
+
+        <button id="new-chat-button" class="ghost">New Chat</button>
 
         <div class="warning-card">
           <strong>Heads up</strong>
@@ -92,14 +118,15 @@
 
         <section class="bottom-grid">
           <div class="log-card">
-            <div class="card-header">
-              <div>
-                <div class="card-eyebrow">Timeline</div>
-                <h2>Agent activity</h2>
-              </div>
+          <div class="card-header">
+            <div>
+              <div class="card-eyebrow">Timeline</div>
+              <h2>Agent activity</h2>
             </div>
-            <div id="log-stream" class="log-stream"></div>
           </div>
+          <div id="timeline-filters" class="timeline-filters"></div>
+          <div id="log-stream" class="log-stream"></div>
+        </div>
 
           <div class="summary-card">
             <div class="card-header">

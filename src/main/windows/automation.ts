@@ -1,5 +1,6 @@
 ﻿import { readFile } from "node:fs/promises";
 import type { ScreenshotPayload } from "../../shared/types";
+import type { PowerShellObserver } from "./powershell";
 import { runPowerShellJson } from "./powershell";
 
 interface ScreenCaptureMetadata {
@@ -8,6 +9,10 @@ interface ScreenCaptureMetadata {
   height: number;
   left: number;
   top: number;
+  mouseX: number;
+  mouseY: number;
+  relativeMouseX: number;
+  relativeMouseY: number;
   activeWindowTitle: string;
 }
 
@@ -322,6 +327,8 @@ function sleep(ms: number): Promise<void> {
 export class WindowsAutomation {
   private lastCapture: ScreenshotPayload | null = null;
 
+  constructor(private readonly powerShellObserver?: PowerShellObserver) {}
+
   private composeScript(body: string, payload?: unknown): string {
     const parts = [
       "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8"
@@ -351,9 +358,37 @@ export class WindowsAutomation {
     };
   }
 
+  async currentMousePosition(): Promise<{ x: number; y: number; relativeX: number; relativeY: number }> {
+    const result = await runPowerShellJson<{
+      x: number;
+      y: number;
+      relativeX: number;
+      relativeY: number;
+    }>(
+      this.composeScript(
+        [
+          "$point = [InputBridge]::GetPosition()",
+          `$left = ${this.lastCapture?.left ?? 0}`,
+          `$top = ${this.lastCapture?.top ?? 0}`,
+          "$result = [pscustomobject]@{",
+          "  x = [int]$point.X",
+          "  y = [int]$point.Y",
+          "  relativeX = [int]($point.X - $left)",
+          "  relativeY = [int]($point.Y - $top)",
+          "}",
+          "Write-CodexJson $result"
+        ].join("\n")
+      ),
+      this.powerShellObserver
+    );
+
+    return result;
+  }
+
   async captureScreen(): Promise<ScreenshotPayload> {
     const script = [
       "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8",
+      INPUT_BRIDGE_BOOTSTRAP,
       "Add-Type -AssemblyName System.Windows.Forms",
       "Add-Type -AssemblyName System.Drawing",
       "$bounds = [System.Windows.Forms.SystemInformation]::VirtualScreen",
@@ -364,18 +399,26 @@ export class WindowsAutomation {
       "$bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)",
       "$graphics.Dispose()",
       "$bitmap.Dispose()",
+      "$mouse = [InputBridge]::GetPosition()",
       "$result = [pscustomobject]@{",
       "  path = $path",
       "  width = [int]$bounds.Width",
       "  height = [int]$bounds.Height",
       "  left = [int]$bounds.Left",
       "  top = [int]$bounds.Top",
-      "  activeWindowTitle = ''",
+      "  mouseX = [int]$mouse.X",
+      "  mouseY = [int]$mouse.Y",
+      "  relativeMouseX = [int]($mouse.X - $bounds.Left)",
+      "  relativeMouseY = [int]($mouse.Y - $bounds.Top)",
+      "  activeWindowTitle = [InputBridge]::GetActiveWindowTitle()",
       "}",
       "Write-CodexJson $result"
     ].join("\n");
 
-    const metadata = await runPowerShellJson<ScreenCaptureMetadata>(script);
+    const metadata = await runPowerShellJson<ScreenCaptureMetadata>(
+      script,
+      this.powerShellObserver
+    );
     const imageBytes = await readFile(metadata.path);
     const screenshot: ScreenshotPayload = {
       ...metadata,
@@ -391,7 +434,8 @@ export class WindowsAutomation {
     const result = await runPowerShellJson<{ title: string }>(
       this.composeScript(
         "$result = [pscustomobject]@{ title = [InputBridge]::GetActiveWindowTitle() }\nWrite-CodexJson $result"
-      )
+      ),
+      this.powerShellObserver
     );
 
     return result.title;
@@ -405,7 +449,7 @@ export class WindowsAutomation {
       "Write-CodexJson $result"
     ].join("\n");
 
-    return await runPowerShellJson<AppCandidate[]>(script);
+    return await runPowerShellJson<AppCandidate[]>(script, this.powerShellObserver);
   }
 
   async launchApp(query: string): Promise<LaunchResult> {
@@ -437,7 +481,7 @@ export class WindowsAutomation {
       "Write-CodexJson $result"
     ].join("\n");
 
-    return await runPowerShellJson<LaunchResult>(script);
+    return await runPowerShellJson<LaunchResult>(script, this.powerShellObserver);
   }
 
   async mouseClick(x: number, y: number, button = "left", clicks = 1): Promise<ToolReceipt> {
@@ -455,7 +499,8 @@ export class WindowsAutomation {
           "Write-CodexJson $result"
         ].join("\n"),
         { x: point.x, y: point.y, button, clicks }
-      )
+      ),
+      this.powerShellObserver
     );
 
     await sleep(250);
@@ -472,7 +517,8 @@ export class WindowsAutomation {
           "Write-CodexJson $result"
         ].join("\n"),
         point
-      )
+      ),
+      this.powerShellObserver
     );
 
     await sleep(120);
@@ -510,7 +556,8 @@ export class WindowsAutomation {
           endX: endPoint.x,
           endY: endPoint.y
         }
-      )
+      ),
+      this.powerShellObserver
     );
 
     await sleep(250);
@@ -539,7 +586,8 @@ export class WindowsAutomation {
           y: translated?.y,
           delta: deltaNotches * 120
         }
-      )
+      ),
+      this.powerShellObserver
     );
 
     await sleep(180);
@@ -555,14 +603,15 @@ export class WindowsAutomation {
           "Write-CodexJson $result"
         ].join("\n"),
         { text }
-      )
+      ),
+      this.powerShellObserver
     );
 
     await sleep(220);
     return result;
   }
 
-  async keyboardShortcut(keyCodes: number[]): Promise<ToolReceipt> {
+  async keyboardShortcut(keyCodes: number[], _keys?: string[]): Promise<ToolReceipt> {
     const result = await runPowerShellJson<ToolReceipt>(
       this.composeScript(
         [
@@ -572,7 +621,8 @@ export class WindowsAutomation {
           "Write-CodexJson $result"
         ].join("\n"),
         { codes: keyCodes }
-      )
+      ),
+      this.powerShellObserver
     );
 
     await sleep(220);

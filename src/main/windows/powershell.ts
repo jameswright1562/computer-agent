@@ -21,6 +21,16 @@ export interface PowerShellErrorDetails {
   exitCode: number | null;
 }
 
+export interface PowerShellRunDetails {
+  command: string;
+  script: string;
+  stdout: string;
+  stderr: string;
+  exitCode: number | null;
+}
+
+export type PowerShellObserver = (details: PowerShellRunDetails) => void;
+
 export class PowerShellExecutionError extends Error {
   readonly command: string;
   readonly script: string;
@@ -57,7 +67,8 @@ function commandLabel(): string {
 
 export async function runPowerShell(
   script: string,
-  extraEnv: Record<string, string> = {}
+  extraEnv: Record<string, string> = {},
+  observer?: PowerShellObserver
 ): Promise<string> {
   return await new Promise<string>((resolve, reject) => {
     const child = spawn(POWERSHELL_COMMAND[0], [...POWERSHELL_COMMAND.slice(1)], {
@@ -74,6 +85,14 @@ export async function runPowerShell(
     child.stdout.on("data", (chunk: Buffer) => stdout.push(chunk));
     child.stderr.on("data", (chunk: Buffer) => stderr.push(chunk));
     child.on("error", (error) => {
+      observer?.({
+        command: commandLabel(),
+        script,
+        stdout: collectOutput(stdout),
+        stderr: collectOutput(stderr),
+        exitCode: null
+      });
+
       reject(
         new PowerShellExecutionError(error.message, {
           command: commandLabel(),
@@ -87,6 +106,13 @@ export async function runPowerShell(
     child.on("close", (code) => {
       const collectedStdout = collectOutput(stdout);
       const collectedStderr = collectOutput(stderr);
+      observer?.({
+        command: commandLabel(),
+        script,
+        stdout: collectedStdout,
+        stderr: collectedStderr,
+        exitCode: code
+      });
 
       if (code !== 0) {
         reject(
@@ -112,7 +138,10 @@ export async function runPowerShell(
   });
 }
 
-export async function runPowerShellJson<T>(script: string): Promise<T> {
+export async function runPowerShellJson<T>(
+  script: string,
+  observer?: PowerShellObserver
+): Promise<T> {
   const resultPath = join(tmpdir(), `codex-ps-${randomUUID()}.json`);
   const wrappedScript = [
     "function Write-CodexJson([object]$Value) {",
@@ -126,7 +155,7 @@ export async function runPowerShellJson<T>(script: string): Promise<T> {
   let fileOutput = "";
 
   try {
-    stdout = await runPowerShell(wrappedScript, { CODEX_RESULT_FILE: resultPath });
+    stdout = await runPowerShell(wrappedScript, { CODEX_RESULT_FILE: resultPath }, observer);
     fileOutput = await readFile(resultPath, "utf8").catch(() => "");
   } finally {
     await rm(resultPath, { force: true }).catch(() => undefined);
