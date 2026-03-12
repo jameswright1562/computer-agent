@@ -1,0 +1,27 @@
+﻿{
+  "name": "windows-computer-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A TypeScript Windows computer agent powered by OpenAI with local mouse, keyboard, screenshot, and app-launch tools.",
+  "main": "dist/main/main/main.js",
+  "scripts": {
+    "clean": "node scripts/clean.mjs",
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/start.mjs",
+    "dev": "npm run start"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "openai": "^4.80.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "electron": "^38.0.0",
+    "typescript": "^5.8.3"
+  }
+}
+
+
+
