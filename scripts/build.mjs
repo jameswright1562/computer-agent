@@ -14,5 +14,11 @@ function run(command, args) {
 
 run(process.execPath, ["scripts/clean.mjs"]);
 run(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "tsconfig.main.json"]);
-run(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "tsconfig.renderer.json"]);
+run(process.execPath, [
+  "node_modules/typescript/bin/tsc",
+  "-p",
+  "tsconfig.renderer.json",
+  "--noEmit"
+]);
+run(process.execPath, ["scripts/renderer-bundle.mjs"]);
 run(process.execPath, ["scripts/copy-assets.mjs"]);

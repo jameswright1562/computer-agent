@@ -5,6 +5,7 @@
     "moduleResolution": "Node",
     "outDir": "./dist/renderer",
     "rootDir": "./src",
+    "jsx": "react-jsx",
     "lib": [
       "ES2022",
       "DOM"
@@ -12,6 +13,7 @@
   },
   "include": [
     "src/renderer/**/*.ts",
+    "src/renderer/**/*.tsx",
     "src/renderer/**/*.d.ts",
     "src/shared/**/*.ts"
   ]

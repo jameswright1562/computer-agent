@@ -1,5 +1,11 @@
 ﻿import { contextBridge, ipcRenderer } from "electron";
-import type { AgentDesktopApi, AgentEvent, AgentRunRequest } from "../shared/types";
+import type {
+  AgentDesktopApi,
+  AgentEvent,
+  AgentModelCatalog,
+  AgentModelCatalogRequest,
+  AgentRunRequest
+} from "../shared/types";
 
 const api: AgentDesktopApi = {
   async start(request: AgentRunRequest): Promise<void> {
@@ -7,6 +13,9 @@ const api: AgentDesktopApi = {
   },
   async stop(): Promise<void> {
     await ipcRenderer.invoke("agent:stop");
+  },
+  async listModels(request: AgentModelCatalogRequest): Promise<AgentModelCatalog> {
+    return await ipcRenderer.invoke("agent:list-models", request);
   },
   onEvent(listener: (event: AgentEvent) => void): () => void {
     const handler = (_event: Electron.IpcRendererEvent, payload: AgentEvent) => {

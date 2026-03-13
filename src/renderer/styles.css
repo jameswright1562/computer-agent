@@ -26,6 +26,10 @@ body {
     linear-gradient(145deg, #f7f0df 0%, #e7d6b3 48%, #dfc69e 100%);
 }
 
+#root {
+  min-height: 100vh;
+}
+
 .app-shell {
   display: grid;
   grid-template-columns: 360px 1fr;
@@ -85,6 +89,22 @@ h2 {
 .lead {
   color: var(--muted);
   line-height: 1.5;
+}
+
+.preview-banner {
+  padding: 16px 18px;
+  border-radius: 18px;
+  border: 1px solid rgba(48, 67, 86, 0.12);
+  background:
+    linear-gradient(135deg, rgba(48, 67, 86, 0.08), rgba(255, 255, 255, 0.5)),
+    rgba(255, 255, 255, 0.45);
+  color: var(--muted);
+  display: grid;
+  gap: 8px;
+}
+
+.preview-banner code {
+  font-size: 0.88em;
 }
 
 .field,
@@ -323,11 +343,25 @@ button:disabled {
   overflow: hidden;
 }
 
-#screenshot-preview {
+.screen-frame img {
   width: 100%;
   height: 100%;
   object-fit: contain;
   display: block;
+}
+
+.screen-placeholder {
+  min-height: 360px;
+  display: grid;
+  place-content: center;
+  gap: 10px;
+  padding: 32px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.screen-meta-prewrap {
+  white-space: pre-wrap;
 }
 
 .bottom-grid {
@@ -414,6 +448,14 @@ button:disabled {
 
 .log-error {
   background: rgba(165, 56, 56, 0.12);
+}
+
+.log-empty {
+  border-radius: 16px;
+  padding: 18px;
+  background: rgba(255, 255, 255, 0.52);
+  border: 1px dashed rgba(45, 33, 22, 0.12);
+  color: var(--muted);
 }
 
 .final-message {

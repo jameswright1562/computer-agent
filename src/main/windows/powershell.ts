@@ -37,8 +37,9 @@ export class PowerShellExecutionError extends Error {
   readonly stdout: string;
   readonly stderr: string;
   readonly exitCode: number | null;
+  readonly retryable: boolean;
 
-  constructor(message: string, details: PowerShellErrorDetails) {
+  constructor(message: string, details: PowerShellErrorDetails, retryable = true) {
     super(message);
     this.name = "PowerShellExecutionError";
     this.command = details.command;
@@ -46,6 +47,7 @@ export class PowerShellExecutionError extends Error {
     this.stdout = details.stdout;
     this.stderr = details.stderr;
     this.exitCode = details.exitCode;
+    this.retryable = retryable;
   }
 }
 

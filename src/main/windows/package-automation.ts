@@ -49,14 +49,28 @@ export interface PackageHelperRunDetails {
 
 export type PackageHelperObserver = (details: PackageHelperRunDetails) => void;
 
+function isRetryablePackageError(message: string): boolean {
+  const normalized = message.toLowerCase();
+  const nonRetryablePatterns = [
+    "invalid key code specified",
+    "unsupported package-backend key",
+    "\"keys\" must be a non-empty array",
+    "unknown helper action",
+    "package helper returned invalid json"
+  ];
+
+  return !nonRetryablePatterns.some((pattern) => normalized.includes(pattern));
+}
+
 export class PackageHelperExecutionError extends Error {
   readonly command: string;
   readonly action: string;
   readonly stdout: string;
   readonly stderr: string;
   readonly exitCode: number | null;
+  readonly retryable: boolean;
 
-  constructor(message: string, details: PackageHelperRunDetails) {
+  constructor(message: string, details: PackageHelperRunDetails, retryable?: boolean) {
     super(message);
     this.name = "PackageHelperExecutionError";
     this.command = details.command;
@@ -64,6 +78,7 @@ export class PackageHelperExecutionError extends Error {
     this.stdout = details.stdout;
     this.stderr = details.stderr;
     this.exitCode = details.exitCode;
+    this.retryable = retryable ?? isRetryablePackageError(message);
   }
 }
 
@@ -135,7 +150,7 @@ export class PackageWindowsAutomation {
           exitCode: null
         } satisfies PackageHelperRunDetails;
         this.observer?.(details);
-        reject(new PackageHelperExecutionError(error.message, details));
+        reject(new PackageHelperExecutionError(error.message, details, true));
       });
       child.on("close", (code) => {
         const details = {
@@ -148,9 +163,10 @@ export class PackageWindowsAutomation {
         this.observer?.(details);
 
         if (code !== 0) {
+          const message = details.stderr || `Package helper exited with code ${code}.`;
           reject(
             new PackageHelperExecutionError(
-              details.stderr || `Package helper exited with code ${code}.`,
+              message,
               details
             )
           );

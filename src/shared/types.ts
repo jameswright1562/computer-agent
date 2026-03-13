@@ -1,10 +1,11 @@
 export type AgentStatus = "idle" | "running" | "completed" | "failed" | "stopped";
-export type AgentProvider = "openai" | "gemini" | "openai-compatible";
+export type AgentProvider = "openai" | "codex" | "gemini" | "openai-compatible";
 export type AutomationBackend = "powershell" | "packages";
 export type AgentToolName =
   | "capture_screen"
   | "active_window"
   | "current_mouse_position"
+  | "run_shell_command"
   | "discover_apps"
   | "launch_app"
   | "mouse_click"
@@ -35,6 +36,25 @@ export interface AgentRunRequest {
   model: string;
   maxTurns: number;
   allowWebSearch: boolean;
+}
+
+export interface AgentModelCatalogRequest {
+  provider: AgentProvider;
+  apiKey?: string;
+  baseUrl?: string;
+}
+
+export interface AgentModelOption {
+  id: string;
+  label: string;
+}
+
+export interface AgentModelCatalog {
+  provider: AgentProvider;
+  defaultModel: string;
+  models: AgentModelOption[];
+  source: "live" | "fallback";
+  message?: string;
 }
 
 export interface ScreenshotPayload {
@@ -77,5 +97,6 @@ export type AgentEvent =
 export interface AgentDesktopApi {
   start(request: AgentRunRequest): Promise<void>;
   stop(): Promise<void>;
+  listModels(request: AgentModelCatalogRequest): Promise<AgentModelCatalog>;
   onEvent(listener: (event: AgentEvent) => void): () => void;
 }

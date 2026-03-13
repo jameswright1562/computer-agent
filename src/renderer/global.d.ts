@@ -2,7 +2,7 @@
 
 declare global {
   interface Window {
-    agentApi: AgentDesktopApi;
+    agentApi?: AgentDesktopApi;
   }
 }
 

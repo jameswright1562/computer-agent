@@ -1,6 +1,6 @@
 ﻿import { app, BrowserWindow, ipcMain } from "electron";
 import path from "node:path";
-import type { AgentRunRequest } from "../shared/types";
+import type { AgentModelCatalogRequest, AgentRunRequest } from "../shared/types";
 import { WindowsComputerAgent } from "./agent/windows-agent";
 
 let mainWindow: BrowserWindow | null = null;
@@ -8,6 +8,21 @@ let activeAgent: WindowsComputerAgent | null = null;
 
 function emitToRenderer(payload: unknown): void {
   mainWindow?.webContents.send("agent:event", payload);
+}
+
+function emitModelDiscoveryLog(
+  message: string,
+  level: "info" | "warn" | "error" = "info"
+): void {
+  console[level === "error" ? "error" : level === "warn" ? "warn" : "log"](
+    `[models] ${message}`
+  );
+  emitToRenderer({
+    type: "log",
+    level,
+    category: "model",
+    message
+  });
 }
 
 function createMainWindow(): void {
@@ -58,6 +73,30 @@ function registerIpc(): void {
 
   ipcMain.handle("agent:stop", async () => {
     activeAgent?.stop();
+  });
+
+  ipcMain.handle("agent:list-models", async (_event, request: AgentModelCatalogRequest) => {
+    const provider = request.provider ?? "openai";
+    emitModelDiscoveryLog(
+      `Requesting models for provider "${provider}"${request.baseUrl ? ` using ${request.baseUrl}` : ""}.`
+    );
+
+    const agent = new WindowsComputerAgent(() => undefined);
+
+    try {
+      const catalog = await agent.listAvailableModels(request);
+      emitModelDiscoveryLog(
+        `Model request for "${provider}" finished with ${catalog.models.length} models from ${catalog.source}.`
+      );
+      if (catalog.message) {
+        emitModelDiscoveryLog(catalog.message, catalog.source === "live" ? "info" : "warn");
+      }
+      return catalog;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      emitModelDiscoveryLog(`Model request for "${provider}" failed: ${message}`, "error");
+      throw error;
+    }
   });
 }
 

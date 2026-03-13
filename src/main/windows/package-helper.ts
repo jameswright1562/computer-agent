@@ -12,7 +12,6 @@ const screenshotDesktop = require("screenshot-desktop") as (
 const installedAppsModule = require("get-installed-apps") as {
   getInstalledApps: () => Promise<Array<Record<string, unknown>>>;
 };
-
 type HelperAction =
   | "capture_screen"
   | "active_window"
@@ -385,29 +384,14 @@ async function handleShortcut(payload: Record<string, unknown>): Promise<ToolRec
   );
   const mainKeys = translated.filter((key) => !modifiers.includes(key));
 
-  if (mainKeys.length === 0) {
-    for (const modifier of modifiers) {
-      robot.keyToggle(modifier, "down");
-    }
-
-    await sleep(40);
-
-    for (const modifier of [...modifiers].reverse()) {
-      robot.keyToggle(modifier, "up");
-    }
-  } else {
-    for (const modifier of modifiers) {
-      robot.keyToggle(modifier, "down");
-    }
-
     for (const key of mainKeys) {
-      robot.keyTap(key);
+      robot.keyToggle(key, "down", modifiers.length > 0 ? modifiers : "none");
       await sleep(30);
     }
 
-    for (const modifier of [...modifiers].reverse()) {
-      robot.keyToggle(modifier, "up");
-    }
+  for (const key of [...modifiers].reverse()) {
+    robot.keyToggle(key, "up");
+    await sleep(30);
   }
 
   await sleep(150);
