@@ -1,3 +1,4 @@
+import { useCallback, useMemo, useState } from "react";
 import type {
   AgentModelCatalog,
   AgentProvider,
@@ -72,6 +73,15 @@ function apiKeyHint(provider: AgentProvider): string {
   return "Optional if OPENAI_API_KEY is already set in your environment.";
 }
 
+function isValidHttpUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 export function ControlPanel({
   bridgeMode,
   catalog,
@@ -99,6 +109,52 @@ export function ControlPanel({
   const modelSelectValue = modelMode === "custom" ? CUSTOM_MODEL_VALUE : settings.model;
   const showCustomModel = modelMode === "custom";
   const showBaseUrl = settings.provider === "openai-compatible";
+  const [hasSubmitted, setHasSubmitted] = useState(false);
+
+  const validationErrors = useMemo(() => {
+    const errors: {
+      task?: string;
+      customModel?: string;
+      baseUrl?: string;
+      maxTurns?: string;
+    } = {};
+
+    if (!task.trim()) {
+      errors.task = "Enter a task before running the agent.";
+    }
+
+    if (showCustomModel && !customModel.trim()) {
+      errors.customModel = "Enter a custom model id or choose a listed model.";
+    }
+
+    const trimmedBaseUrl = settings.baseUrl.trim();
+    if (showBaseUrl && trimmedBaseUrl && !isValidHttpUrl(trimmedBaseUrl)) {
+      errors.baseUrl = "Enter a valid HTTP(S) URL, for example https://api.x.ai/v1.";
+    }
+
+    const maxTurns = Number(settings.maxTurns);
+    if (!Number.isFinite(maxTurns) || maxTurns < 1 || maxTurns > 50) {
+      errors.maxTurns = "Max turns must be a number between 1 and 50.";
+    }
+
+    return errors;
+  }, [customModel, settings.baseUrl, settings.maxTurns, showBaseUrl, showCustomModel, task]);
+
+  const hasValidationErrors = Object.keys(validationErrors).length > 0;
+  const canSubmit = !isRunning && !hasValidationErrors;
+
+  const handleSubmit = useCallback(
+    (event: React.FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      setHasSubmitted(true);
+      if (hasValidationErrors) {
+        return;
+      }
+
+      void onRun();
+    },
+    [hasValidationErrors, onRun]
+  );
 
   return (
     <aside className="control-panel">
@@ -108,198 +164,214 @@ export function ControlPanel({
         Give the agent a Windows task like "open Steam and launch CS2", then watch it
         reason, search, and operate the real desktop.
       </p>
-
-      {bridgeMode === "browser-preview" ? (
-        <div className="preview-banner">
-          <strong>Browser preview mode</strong>
-          <p>
-            This page is not connected to the local controller yet. Run <code>npm run web</code>
-            and open the localhost URL it prints to control the desktop from the browser.
-          </p>
-        </div>
-      ) : null}
-
-      {bridgeMode === "browser-server" ? (
-        <div className="preview-banner preview-banner-success">
-          <strong>Browser desktop control is live</strong>
-          <p>
-            This React UI is connected to the local controller over localhost, so browser
-            actions can drive the real desktop without Electron.
-          </p>
-        </div>
-      ) : null}
-
-      <label className="field">
-        <span>Task</span>
-        <textarea
-          rows={7}
-          placeholder="Open Steam and launch Counter-Strike 2."
-          value={task}
-          onChange={(event) => onTaskChange(event.target.value)}
-        />
-      </label>
-
-      <div className="field-grid">
-        <label className="field">
-          <span>Provider</span>
-          <select
-            value={settings.provider}
-            onChange={(event) => onProviderChange(event.target.value as AgentProvider)}
-          >
-            <option value="openai">OpenAI</option>
-            <option value="codex">Codex (ChatGPT OAuth)</option>
-            <option value="gemini">Gemini (OpenAI-compatible)</option>
-            <option value="openai-compatible">OpenAI-compatible (Custom)</option>
-          </select>
-        </label>
-
-        <label className="field">
-          <span>Model</span>
-          <select
-            value={modelSelectValue}
-            onChange={(event) => onModelChoiceChange(event.target.value)}
-          >
-            {catalog.models.map((model) => (
-              <option key={model.id} value={model.id}>
-                {model.id === catalog.defaultModel ? `${model.label} (default)` : model.label}
-              </option>
-            ))}
-            <option value={CUSTOM_MODEL_VALUE}>Custom model...</option>
-          </select>
-          <small className="field-hint">
-            {catalog.message ??
-              (catalog.source === "live"
-                ? `Loaded ${catalog.models.length} models from the backend.`
-                : "Showing curated model defaults.")}
-          </small>
-        </label>
-      </div>
-
-      {showCustomModel ? (
-        <label className="field">
-          <span>Custom model</span>
-          <input
-            type="text"
-            placeholder="Enter a model id"
-            value={customModel}
-            onChange={(event) => onCustomModelChange(event.target.value)}
-          />
-          <small className="field-hint">
-            Use this when your provider supports a model that is not listed above.
-          </small>
-        </label>
-      ) : null}
-
-      <label className="field">
-        <span>{apiKeyLabel(settings.provider)}</span>
-        <input
-          type="password"
-          placeholder={apiKeyPlaceholder(settings.provider)}
-          value={settings.apiKey}
-          onChange={(event) => onApiKeyChange(event.target.value)}
-          onBlur={onApiKeyBlur}
-        />
-        <small className="field-hint">{apiKeyHint(settings.provider)}</small>
-      </label>
-
-      {showBaseUrl ? (
-        <label className="field">
-          <span>Base URL</span>
-          <input
-            type="text"
-            placeholder={DEFAULT_COMPATIBLE_BASE_URL}
-            value={settings.baseUrl}
-            onChange={(event) => onBaseUrlChange(event.target.value)}
-            onBlur={onBaseUrlBlur}
-          />
-          <small className="field-hint">
-            Use an OpenAI-compatible endpoint like xAI Grok at{" "}
-            <code>https://api.x.ai/v1</code> or Groq at{" "}
-            <code>https://api.groq.com/openai/v1</code>.
-          </small>
-        </label>
-      ) : null}
-
-      <div className="field-grid field-grid-compact">
-        <label className="field">
-          <span>Automation</span>
-          <select
-            value={settings.automationBackend}
-            onChange={(event) =>
-              onAutomationChange(event.target.value as AutomationBackend)
-            }
-          >
-            <option value="powershell">PowerShell / Win32</option>
-            <option value="packages">npm/bun packages</option>
-          </select>
-        </label>
-
-        <label className="field">
-          <span>Max turns</span>
-          <input
-            type="number"
-            min="1"
-            max="50"
-            value={settings.maxTurns}
-            onChange={(event) => onMaxTurnsChange(event.target.value)}
-          />
-        </label>
-      </div>
-
-      <label className="toggle">
-        <input
-          type="checkbox"
-          checked={settings.allowWebSearch}
-          onChange={(event) => onAllowWebSearchChange(event.target.checked)}
-        />
-        <span>Allow web search when the UI is unclear</span>
-      </label>
-
-      <section className="tool-panel">
-        <div className="field">
-          <span>Enabled tools</span>
-          <div className="tool-toggle-list">
-            {TOOL_OPTIONS.map((tool) => (
-              <label key={tool.id} className="tool-toggle">
-                <input
-                  type="checkbox"
-                  checked={settings.enabledTools.includes(tool.id)}
-                  onChange={(event) => onToolToggle(tool.id, event.target.checked)}
-                />
-                <span>
-                  <strong>{tool.label}</strong>
-                  <small>{tool.description}</small>
-                </span>
-              </label>
-            ))}
+      <form onSubmit={handleSubmit}>
+        {bridgeMode === "browser-preview" ? (
+          <div className="preview-banner">
+            <strong>Browser preview mode</strong>
+            <p>
+              This page is not connected to the local controller yet. Run <code>npm run web</code>
+              and open the localhost URL it prints to control the desktop from the browser.
+            </p>
           </div>
+        ) : null}
+
+        {bridgeMode === "browser-server" ? (
+          <div className="preview-banner preview-banner-success">
+            <strong>Browser desktop control is live</strong>
+            <p>
+              This React UI is connected to the local controller over localhost, so browser
+              actions can drive the real desktop without Electron.
+            </p>
+          </div>
+        ) : null}
+
+        <label className="field">
+          <span>Task</span>
+          <textarea
+            rows={7}
+            placeholder="Open Steam and launch Counter-Strike 2."
+            value={task}
+            onChange={(event) => onTaskChange(event.target.value)}
+          />
+          {hasSubmitted && validationErrors.task ? (
+            <small className="field-hint" role="alert">
+              {validationErrors.task}
+            </small>
+          ) : null}
+        </label>
+
+        <div className="field-grid">
+          <label className="field">
+            <span>Provider</span>
+            <select
+              value={settings.provider}
+              onChange={(event) => onProviderChange(event.target.value as AgentProvider)}
+            >
+              <option value="openai">OpenAI</option>
+              <option value="codex">Codex (ChatGPT OAuth)</option>
+              <option value="gemini">Gemini (OpenAI-compatible)</option>
+              <option value="openai-compatible">OpenAI-compatible (Custom)</option>
+            </select>
+          </label>
+
+          <label className="field">
+            <span>Model</span>
+            <select
+              value={modelSelectValue}
+              onChange={(event) => onModelChoiceChange(event.target.value)}
+            >
+              {catalog.models.map((model) => (
+                <option key={model.id} value={model.id}>
+                  {model.id === catalog.defaultModel ? `${model.label} (default)` : model.label}
+                </option>
+              ))}
+              <option value={CUSTOM_MODEL_VALUE}>Custom model...</option>
+            </select>
+            <small className="field-hint">
+              {catalog.message ??
+                (catalog.source === "live"
+                  ? `Loaded ${catalog.models.length} models from the backend.`
+                  : "Showing curated model defaults.")}
+            </small>
+          </label>
         </div>
-      </section>
 
-      <div className="button-row">
-        <button
-          className="primary"
-          disabled={isRunning}
-          onClick={() => {
-            void onRun();
-          }}
-        >
-          Run Agent
-        </button>
-        <button
-          className="secondary"
-          disabled={!isRunning}
-          onClick={() => {
-            void onStop();
-          }}
-        >
-          Stop
-        </button>
-      </div>
+        <label className="field">
+          <span>{apiKeyLabel(settings.provider)}</span>
+          <input
+            type="password"
+            placeholder={apiKeyPlaceholder(settings.provider)}
+            value={settings.apiKey}
+            onChange={(event) => onApiKeyChange(event.target.value)}
+            onBlur={onApiKeyBlur}
+          />
+          <small className="field-hint">{apiKeyHint(settings.provider)}</small>
+        </label>
 
-      <button className="ghost" disabled={isRunning} onClick={onNewChat}>
-        New Chat
-      </button>
+        {showCustomModel ? (
+          <label className="field">
+            <span>Custom model</span>
+            <input
+              type="text"
+              placeholder="Enter a model id"
+              value={customModel}
+              onChange={(event) => onCustomModelChange(event.target.value)}
+            />
+            <small className="field-hint">
+              Use this when your provider supports a model that is not listed above.
+            </small>
+            {hasSubmitted && validationErrors.customModel ? (
+              <small className="field-hint" role="alert">
+                {validationErrors.customModel}
+              </small>
+            ) : null}
+          </label>
+        ) : null}
+
+        {showBaseUrl ? (
+          <label className="field">
+            <span>Base URL</span>
+            <input
+              type="text"
+              placeholder={DEFAULT_COMPATIBLE_BASE_URL}
+              value={settings.baseUrl}
+              onChange={(event) => onBaseUrlChange(event.target.value)}
+              onBlur={onBaseUrlBlur}
+            />
+            <small className="field-hint">
+              Use an OpenAI-compatible endpoint like xAI Grok at{" "}
+              <code>https://api.x.ai/v1</code> or Groq at{" "}
+              <code>https://api.groq.com/openai/v1</code>.
+            </small>
+            {hasSubmitted && validationErrors.baseUrl ? (
+              <small className="field-hint" role="alert">
+                {validationErrors.baseUrl}
+              </small>
+            ) : null}
+          </label>
+        ) : null}
+
+        <div className="field-grid field-grid-compact">
+          <label className="field">
+            <span>Automation</span>
+            <select
+              value={settings.automationBackend}
+              onChange={(event) =>
+                onAutomationChange(event.target.value as AutomationBackend)
+              }
+            >
+              <option value="powershell">PowerShell / Win32</option>
+              <option value="packages">npm/bun packages</option>
+            </select>
+          </label>
+
+          <label className="field">
+            <span>Max turns</span>
+            <input
+              type="number"
+              min="1"
+              max="50"
+              value={settings.maxTurns}
+              onChange={(event) => onMaxTurnsChange(event.target.value)}
+            />
+            {hasSubmitted && validationErrors.maxTurns ? (
+              <small className="field-hint" role="alert">
+                {validationErrors.maxTurns}
+              </small>
+            ) : null}
+          </label>
+        </div>
+
+        <label className="toggle">
+          <input
+            type="checkbox"
+            checked={settings.allowWebSearch}
+            onChange={(event) => onAllowWebSearchChange(event.target.checked)}
+          />
+          <span>Allow web search when the UI is unclear</span>
+        </label>
+
+        <section className="tool-panel">
+          <div className="field">
+            <span>Enabled tools</span>
+            <div className="tool-toggle-list">
+              {TOOL_OPTIONS.map((tool) => (
+                <label key={tool.id} className="tool-toggle">
+                  <input
+                    type="checkbox"
+                    checked={settings.enabledTools.includes(tool.id)}
+                    onChange={(event) => onToolToggle(tool.id, event.target.checked)}
+                  />
+                  <span>
+                    <strong>{tool.label}</strong>
+                    <small>{tool.description}</small>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <div className="button-row">
+          <button className="primary" type="submit" disabled={!canSubmit}>
+            Run Agent
+          </button>
+          <button
+            className="secondary"
+            type="button"
+            disabled={!isRunning}
+            onClick={() => {
+              void onStop();
+            }}
+          >
+            Stop
+          </button>
+        </div>
+
+        <button className="ghost" type="button" disabled={isRunning} onClick={onNewChat}>
+          New Chat
+        </button>
+      </form>
 
       <div className="warning-card">
         <strong>Heads up</strong>

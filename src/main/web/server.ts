@@ -1,14 +1,38 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { existsSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { extname, join, normalize, resolve } from "node:path";
+import { extname, resolve, sep } from "node:path";
 import type { AgentEvent, AgentModelCatalogRequest, AgentRunRequest } from "../../shared/types";
 import { AgentRuntimeService } from "../runtime/agent-runtime-service";
 
 const host = process.env.HOST?.trim() || "127.0.0.1";
 const port = Number(process.env.PORT || 4173);
-const rendererRoot = resolve(__dirname, "../../../renderer");
 const runtimeService = new AgentRuntimeService();
 const sseClients = new Set<ServerResponse>();
+const repoRoot = resolve(__dirname, "../../../../");
+const configuredWebDist = process.env.WEB_DIST_DIR?.trim();
+
+function resolveWebRoot(): string | undefined {
+  const configuredPath = configuredWebDist
+    ? resolve(process.cwd(), configuredWebDist)
+    : undefined;
+  const candidates = [
+    configuredPath,
+    resolve(repoRoot, "src/ui/apps/web/dist"),
+    resolve(__dirname, "../../../renderer")
+  ].filter((candidate): candidate is string => Boolean(candidate));
+
+  for (const candidate of candidates) {
+    const indexPath = resolve(candidate, "index.html");
+    if (existsSync(indexPath) && statSync(indexPath).isFile()) {
+      return candidate;
+    }
+  }
+
+  return configuredPath || candidates[0];
+}
+
+const webRoot = resolveWebRoot();
 
 const contentTypes = new Map([
   [".css", "text/css; charset=utf-8"],
@@ -45,9 +69,36 @@ async function readJsonBody<T>(request: IncomingMessage): Promise<T> {
 }
 
 function resolveAssetPath(urlPath: string): string {
-  const relativePath = urlPath === "/" ? "/index.html" : urlPath;
-  const normalizedPath = normalize(relativePath).replace(/^(\.\.[/\\])+/, "");
-  return join(rendererRoot, normalizedPath);
+  if (!webRoot) {
+    throw new Error("Web root directory is not configured.");
+  }
+
+  const pathname = urlPath === "/" ? "/index.html" : urlPath;
+  const decodedPath = decodeURIComponent(pathname);
+  const safePath = resolve(webRoot, `.${decodedPath}`);
+
+  if (safePath !== webRoot && !safePath.startsWith(`${webRoot}${sep}`)) {
+    throw new Error("Blocked invalid path outside web root.");
+  }
+
+  return safePath;
+}
+
+async function readStaticAsset(urlPath: string): Promise<{ fileContents: Buffer; assetPath: string }> {
+  const requestedPath = resolveAssetPath(urlPath);
+  try {
+    const fileContents = await readFile(requestedPath);
+    return { fileContents, assetPath: requestedPath };
+  } catch (error) {
+    const shouldFallbackToIndex = extname(urlPath) === "";
+    if (!shouldFallbackToIndex) {
+      throw error;
+    }
+
+    const indexPath = resolveAssetPath("/");
+    const fileContents = await readFile(indexPath);
+    return { fileContents, assetPath: indexPath };
+  }
 }
 
 function broadcastEvent(event: AgentEvent): void {
@@ -131,9 +182,23 @@ const server = createServer(async (request, response) => {
       return;
     }
 
+    if (!webRoot || !existsSync(resolve(webRoot, "index.html"))) {
+      response.writeHead(503, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store"
+      });
+      response.end(
+        JSON.stringify({
+          ok: false,
+          error:
+            "Web UI build not found. Build src/ui/apps/web first (for example: npm run web:build --prefix src/ui)."
+        })
+      );
+      return;
+    }
+
     const requestUrl = new URL(request.url || "/", `http://${host}:${port}`);
-    const assetPath = resolveAssetPath(requestUrl.pathname);
-    const fileContents = await readFile(assetPath);
+    const { assetPath, fileContents } = await readStaticAsset(requestUrl.pathname);
     response.writeHead(200, {
       "Content-Type":
         contentTypes.get(extname(assetPath).toLowerCase()) || "application/octet-stream",
@@ -163,6 +228,9 @@ function shutdown(): void {
 
 server.listen(port, host, () => {
   console.log(`Browser control server listening at http://${host}:${port}`);
+  if (webRoot) {
+    console.log(`Serving web UI from: ${webRoot}`);
+  }
   console.log(
     "This endpoint is bound to localhost by default so the browser can control the local desktop safely."
   );

@@ -7,11 +7,16 @@
   "scripts": {
     "clean": "node scripts/clean.mjs && node scripts/build.mjs",
     "build": "node scripts/build.mjs",
+    "backend:build": "node node_modules/typescript/bin/tsc -p tsconfig.main.json",
+    "backend:run": "node dist/main/main/web/server.js",
+    "backend:start": "npm run backend:build && npm run backend:run",
+    "ui:web:dev": "npm run web:dev --prefix src/ui",
+    "ui:web:build": "npm run web:build --prefix src/ui",
     "test": "npm run build && node --test test/windows-agent-tools.test.js test/package-helper-tools.test.js",
     "test:codex-auth": "npm run build && node --test test/codex-real-auth.test.js",
     "start": "npm run clean &&node scripts/start.mjs",
     "dev": "node scripts/dev.mjs",
-    "web": "npm run build && node dist/main/main/web/server.js"
+    "web": "npm run backend:build && npm run ui:web:build && npm run backend:run"
   },
   "engines": {
     "node": ">=20"

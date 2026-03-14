@@ -63,6 +63,24 @@ $env:OPENAI_COMPATIBLE_API_KEY="your_provider_key_here"
 $env:OPENAI_COMPATIBLE_BASE_URL="https://api.x.ai/v1"
 ```
 
+## Run TS backend with UI web app
+
+The TypeScript backend in `src/main/web/server.ts` can run as a standalone local backend for the `src/ui` web app.
+
+```bash
+# Terminal 1: backend only (API + static UI serving from src/ui/apps/web/dist)
+npm run backend:start
+
+# Terminal 2: UI dev server with /api proxy to backend
+npm run ui:web:dev
+```
+
+For a single command that builds the UI web bundle and starts the backend server:
+
+```bash
+npm run web
+```
+
 ## Notes
 
 - The agent controls your real mouse and keyboard.
