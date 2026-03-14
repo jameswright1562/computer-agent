@@ -583,7 +583,8 @@ export class WindowsComputerAgent {
       instructions: buildSystemPrompt(
         allowHostedWebSearch,
         request.enabledTools,
-        request.task
+        request.task,
+        request.hostWindowTitle
       ),
       input: initialInput,
       tools,
@@ -693,7 +694,12 @@ export class WindowsComputerAgent {
   ): Promise<void> {
     const enabledToolSet = new Set<AgentToolName>(request.enabledTools);
     const tools = this.buildResponsesTools(request.enabledTools, false);
-    const instructions = buildSystemPrompt(false, request.enabledTools, request.task);
+    const instructions = buildSystemPrompt(
+      false,
+      request.enabledTools,
+      request.task,
+      request.hostWindowTitle
+    );
     const transcript: ResponseInputItem[] = [
       this.screenshotToResponsesInput(
         `User task: ${request.task}\nYou are seeing the current Windows desktop before you take action.`,
@@ -797,7 +803,12 @@ export class WindowsComputerAgent {
     const messages: Array<Record<string, unknown>> = [
       {
         role: "system",
-        content: buildSystemPrompt(false, request.enabledTools, request.task)
+        content: buildSystemPrompt(
+          false,
+          request.enabledTools,
+          request.task,
+          request.hostWindowTitle
+        )
       },
       this.screenshotToChatMessage(
         `User task: ${request.task}\nYou are seeing the current Windows desktop before you take action.`,

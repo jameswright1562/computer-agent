@@ -277,6 +277,87 @@ button:disabled {
   gap: 8px;
 }
 
+.oauth-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid rgba(45, 33, 22, 0.1);
+  background: rgba(255, 255, 255, 0.52);
+}
+
+.oauth-card-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.oauth-badge {
+  white-space: nowrap;
+  border-radius: 999px;
+  padding: 7px 10px;
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.oauth-badge[data-state="running"] {
+  background: rgba(39, 110, 76, 0.14);
+  color: #215b3e;
+}
+
+.oauth-badge[data-state="ready"] {
+  background: rgba(48, 67, 86, 0.12);
+  color: #304356;
+}
+
+.oauth-badge[data-state="warning"] {
+  background: rgba(200, 91, 47, 0.14);
+  color: var(--accent-dark);
+}
+
+.oauth-meta {
+  display: grid;
+  grid-template-columns: minmax(72px, auto) 1fr;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.oauth-meta span {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.oauth-meta code,
+.oauth-warning {
+  overflow-wrap: anywhere;
+}
+
+.oauth-meta code {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(38, 28, 19, 0.06);
+  border: 1px solid rgba(45, 33, 22, 0.08);
+  font-size: 0.8rem;
+}
+
+.oauth-warning {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(200, 91, 47, 0.1);
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.oauth-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
 .status-row {
   display: flex;
   align-items: center;

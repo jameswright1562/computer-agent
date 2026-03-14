@@ -5,6 +5,7 @@ import type {
   AgentStatus,
   AgentToolName,
   AutomationBackend,
+  ChatGptOAuthStatus,
   ScreenshotPayload
 } from "./agent";
 
@@ -37,5 +38,10 @@ export interface ScreenshotCardState {
   screenshot: ScreenshotPayload | null;
   status: AgentStatus;
   statusMessage: string;
+}
+
+export interface OAuthCardState {
+  status: ChatGptOAuthStatus | null;
+  action: "start" | "stop" | "open" | "refresh" | null;
 }
 

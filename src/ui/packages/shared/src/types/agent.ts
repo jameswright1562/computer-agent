@@ -28,6 +28,7 @@ export type AgentLogCategory =
 
 export interface AgentRunRequest {
   task: string;
+  hostWindowTitle?: string;
   apiKey?: string;
   provider: AgentProvider;
   baseUrl?: string;
@@ -55,6 +56,24 @@ export interface AgentModelCatalog {
   models: AgentModelOption[];
   source: "live" | "fallback";
   message?: string;
+}
+
+export type ChatGptOAuthOpenTarget = "health" | "metadata" | "folder" | "readme";
+
+export interface ChatGptOAuthStatus {
+  available: boolean;
+  configured: boolean;
+  running: boolean;
+  managedByApp: boolean;
+  flowPath: string;
+  envPath: string;
+  readmePath: string;
+  issuerBaseUrl: string;
+  healthUrl: string;
+  metadataUrl: string;
+  port: number;
+  pid?: number;
+  configError?: string;
 }
 
 export interface ScreenshotPayload {
@@ -98,5 +117,9 @@ export interface AgentDesktopApi {
   start(request: AgentRunRequest): Promise<void>;
   stop(): Promise<void>;
   listModels(request: AgentModelCatalogRequest): Promise<AgentModelCatalog>;
+  getChatGptOAuthStatus(): Promise<ChatGptOAuthStatus>;
+  startChatGptOAuthServer(): Promise<ChatGptOAuthStatus>;
+  stopChatGptOAuthServer(): Promise<ChatGptOAuthStatus>;
+  openChatGptOAuth(target: ChatGptOAuthOpenTarget): Promise<void>;
   onEvent(listener: (event: AgentEvent) => void): () => void;
 }

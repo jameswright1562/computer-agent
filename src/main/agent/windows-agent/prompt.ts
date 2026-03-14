@@ -27,7 +27,8 @@ function isShellTask(task: string): boolean {
 export function buildSystemPrompt(
   allowHostedWebSearch: boolean,
   enabledTools: AgentToolName[],
-  task: string
+  task: string,
+  hostWindowTitle?: string
 ): string {
   const webSearchLine = allowHostedWebSearch
     ? "- If you are unsure how an app is named, where a UI control lives, or whether the interface changed, use the built-in web_search tool."
@@ -54,6 +55,13 @@ export function buildSystemPrompt(
     enabledTools.includes("launch_app") || enabledTools.includes("discover_apps")
       ? "- When opening applications, prefer launch_app and discover_apps over guessing taskbar coordinates."
       : "- App launch helper tools are disabled, so be extra careful before using coordinate-based clicks to open apps.";
+  const normalizedHostWindowTitle = hostWindowTitle?.trim();
+  const hostWindowRule = normalizedHostWindowTitle
+    ? `- The app hosting you may be running in a browser or desktop shell. Do not interact with the host app window titled "${normalizedHostWindowTitle}" unless the user explicitly asks you to operate this app itself.`
+    : "- The app hosting you may be running in a browser or desktop shell. Do not interact with the host app window that contains this agent unless the user explicitly asks you to operate this app itself.";
+  const hostWindowRecoveryRule = normalizedHostWindowTitle
+    ? `- If the active window title is still "${normalizedHostWindowTitle}" after you tried to focus another app, assume your last click or keystroke stayed inside the host app and correct course.`
+    : "- If the active window still appears to be the host app after you tried to focus another app, assume your last click or keystroke stayed inside the host UI and correct course.";
 
   return `
 You are a careful Windows computer-use agent operating a real machine.
@@ -72,7 +80,8 @@ ${enabledToolsLine}
 ${disabledToolsLine}
 ${shellStrategyLine}
 ${appLaunchLine}
-- If the active window title is still "Windows Computer Agent" after you tried to focus another app, assume your last click or keystroke stayed inside the agent UI and correct course.
+${hostWindowRule}
+${hostWindowRecoveryRule}
 - Do not log in, make purchases, accept prompts, delete data, or perform security-sensitive actions unless the user explicitly asked for that exact behavior. If the task requires user credentials or a confirmation boundary, stop and explain what is needed.
 - Finish with a short summary of what you completed and what still needs attention, if anything.
 `.trim();

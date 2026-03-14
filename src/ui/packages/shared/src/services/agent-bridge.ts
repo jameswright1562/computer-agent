@@ -6,6 +6,8 @@ import type {
   AgentModelCatalogRequest,
   AgentProvider,
   AgentRunRequest,
+  ChatGptOAuthOpenTarget,
+  ChatGptOAuthStatus,
   ScreenshotPayload
 } from "../types/agent";
 import type { AgentBridge } from "../types/ui";
@@ -111,6 +113,22 @@ function previewScreenshot(task: string): ScreenshotPayload {
   };
 }
 
+const browserPreviewOAuthStatus: ChatGptOAuthStatus = {
+  available: false,
+  configured: false,
+  running: false,
+  managedByApp: false,
+  flowPath: "",
+  envPath: "",
+  readmePath: "",
+  issuerBaseUrl: "",
+  healthUrl: "",
+  metadataUrl: "",
+  port: 5050,
+  configError:
+    "ChatGPT OAuth controls are only available in the desktop app or the localhost browser-control server."
+};
+
 const browserPreviewApi: AgentDesktopApi = {
   async start(request: AgentRunRequest): Promise<void> {
     if (previewRunning) {
@@ -178,6 +196,28 @@ const browserPreviewApi: AgentDesktopApi = {
     return previewCatalog(provider, request);
   },
 
+  async getChatGptOAuthStatus(): Promise<ChatGptOAuthStatus> {
+    return browserPreviewOAuthStatus;
+  },
+
+  async startChatGptOAuthServer(): Promise<ChatGptOAuthStatus> {
+    throw new Error(
+      browserPreviewOAuthStatus.configError ||
+        "ChatGPT OAuth controls are not available in browser preview mode."
+    );
+  },
+
+  async stopChatGptOAuthServer(): Promise<ChatGptOAuthStatus> {
+    return browserPreviewOAuthStatus;
+  },
+
+  async openChatGptOAuth(_target: ChatGptOAuthOpenTarget): Promise<void> {
+    throw new Error(
+      browserPreviewOAuthStatus.configError ||
+        "ChatGPT OAuth controls are not available in browser preview mode."
+    );
+  },
+
   onEvent(listener: (event: AgentEvent) => void): () => void {
     previewListeners.add(listener);
     return () => {
@@ -235,6 +275,36 @@ function createHttpBridge(baseUrl: string): AgentBridge {
       });
     },
 
+    async getChatGptOAuthStatus(): Promise<ChatGptOAuthStatus> {
+      return await requestJson<ChatGptOAuthStatus>(
+        `${normalizedBaseUrl}/api/chatgpt-oauth/status`
+      );
+    },
+
+    async startChatGptOAuthServer(): Promise<ChatGptOAuthStatus> {
+      return await requestJson<ChatGptOAuthStatus>(
+        `${normalizedBaseUrl}/api/chatgpt-oauth/start`,
+        {
+          method: "POST",
+          body: JSON.stringify({})
+        }
+      );
+    },
+
+    async stopChatGptOAuthServer(): Promise<ChatGptOAuthStatus> {
+      return await requestJson<ChatGptOAuthStatus>(`${normalizedBaseUrl}/api/chatgpt-oauth/stop`, {
+        method: "POST",
+        body: JSON.stringify({})
+      });
+    },
+
+    async openChatGptOAuth(target: ChatGptOAuthOpenTarget): Promise<void> {
+      await requestJson<{ ok: boolean }>(`${normalizedBaseUrl}/api/chatgpt-oauth/open`, {
+        method: "POST",
+        body: JSON.stringify({ target })
+      });
+    },
+
     onEvent(listener: (event: AgentEvent) => void): () => void {
       const eventSource = new EventSource(`${normalizedBaseUrl}/api/events`);
       const handler = (event: MessageEvent<string>) => {
@@ -279,4 +349,3 @@ export function getAgentBridge(): AgentBridge {
     mode: "browser-preview"
   };
 }
-

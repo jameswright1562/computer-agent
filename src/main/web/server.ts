@@ -2,14 +2,21 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { existsSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
-import type { AgentEvent, AgentModelCatalogRequest, AgentRunRequest } from "../../shared/types";
+import type {
+  AgentEvent,
+  AgentModelCatalogRequest,
+  AgentRunRequest,
+  ChatGptOAuthOpenTarget
+} from "../../shared/types";
+import { ChatGptOAuthService } from "../oauth/chatgpt-oauth-service";
 import { AgentRuntimeService } from "../runtime/agent-runtime-service";
 
 const host = process.env.HOST?.trim() || "127.0.0.1";
 const port = Number(process.env.PORT || 4173);
-const runtimeService = new AgentRuntimeService();
-const sseClients = new Set<ServerResponse>();
 const repoRoot = resolve(__dirname, "../../../../");
+const runtimeService = new AgentRuntimeService();
+const chatGptOAuthService = new ChatGptOAuthService(repoRoot);
+const sseClients = new Set<ServerResponse>();
 const configuredWebDist = process.env.WEB_DIST_DIR?.trim();
 
 function resolveWebRoot(): string | undefined {
@@ -171,6 +178,44 @@ async function handleApiRequest(
     return true;
   }
 
+  if (request.method === "GET" && requestUrl.pathname === "/api/chatgpt-oauth/status") {
+    sendJson(response, 200, await chatGptOAuthService.getStatus());
+    return true;
+  }
+
+  if (request.method === "POST" && requestUrl.pathname === "/api/chatgpt-oauth/start") {
+    try {
+      sendJson(response, 200, await chatGptOAuthService.start());
+    } catch (error) {
+      sendJson(response, 400, {
+        ok: false,
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
+    return true;
+  }
+
+  if (request.method === "POST" && requestUrl.pathname === "/api/chatgpt-oauth/stop") {
+    sendJson(response, 200, await chatGptOAuthService.stop());
+    return true;
+  }
+
+  if (request.method === "POST" && requestUrl.pathname === "/api/chatgpt-oauth/open") {
+    try {
+      const body = await readJsonBody<{ target: ChatGptOAuthOpenTarget }>(request);
+      const target = await chatGptOAuthService.resolveOpenTarget(body.target);
+      const openModule = await import("open");
+      await openModule.default(target);
+      sendJson(response, 200, { ok: true });
+    } catch (error) {
+      sendJson(response, 400, {
+        ok: false,
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
+    return true;
+  }
+
   return false;
 }
 
@@ -217,6 +262,7 @@ const server = createServer(async (request, response) => {
 function shutdown(): void {
   unsubscribe();
   runtimeService.stop();
+  void chatGptOAuthService.dispose();
   for (const client of sseClients) {
     client.end();
   }

@@ -1,10 +1,12 @@
-﻿import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, ipcRenderer } from "electron";
 import type {
   AgentDesktopApi,
   AgentEvent,
   AgentModelCatalog,
   AgentModelCatalogRequest,
-  AgentRunRequest
+  AgentRunRequest,
+  ChatGptOAuthOpenTarget,
+  ChatGptOAuthStatus
 } from "../shared/types";
 
 const api: AgentDesktopApi = {
@@ -16,6 +18,18 @@ const api: AgentDesktopApi = {
   },
   async listModels(request: AgentModelCatalogRequest): Promise<AgentModelCatalog> {
     return await ipcRenderer.invoke("agent:list-models", request);
+  },
+  async getChatGptOAuthStatus(): Promise<ChatGptOAuthStatus> {
+    return await ipcRenderer.invoke("chatgpt-oauth:status");
+  },
+  async startChatGptOAuthServer(): Promise<ChatGptOAuthStatus> {
+    return await ipcRenderer.invoke("chatgpt-oauth:start");
+  },
+  async stopChatGptOAuthServer(): Promise<ChatGptOAuthStatus> {
+    return await ipcRenderer.invoke("chatgpt-oauth:stop");
+  },
+  async openChatGptOAuth(target: ChatGptOAuthOpenTarget): Promise<void> {
+    await ipcRenderer.invoke("chatgpt-oauth:open", target);
   },
   onEvent(listener: (event: AgentEvent) => void): () => void {
     const handler = (_event: Electron.IpcRendererEvent, payload: AgentEvent) => {

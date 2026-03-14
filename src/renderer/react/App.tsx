@@ -10,6 +10,8 @@ import type {
   AgentStatus,
   AgentToolName,
   AutomationBackend,
+  ChatGptOAuthOpenTarget,
+  ChatGptOAuthStatus,
   ScreenshotPayload
 } from "../../shared/types";
 import {
@@ -72,6 +74,10 @@ export function App() {
   const [customModel, setCustomModel] = useState(() => loadStoredSettings().model);
   const [status, setStatus] = useState<AgentStatus>("idle");
   const [statusMessage, setStatusMessage] = useState(INITIAL_STATUS_MESSAGE);
+  const [oauthStatus, setOauthStatus] = useState<ChatGptOAuthStatus | null>(null);
+  const [oauthAction, setOauthAction] = useState<"start" | "stop" | "open" | "refresh" | null>(
+    null
+  );
   const [logs, setLogs] = useState<TimelineEntry[]>([]);
   const [screenshot, setScreenshot] = useState<ScreenshotPayload | null>(null);
   const [finalMessage, setFinalMessage] = useState(INITIAL_FINAL_MESSAGE);
@@ -209,6 +215,21 @@ export function App() {
     }
   }
 
+  async function refreshChatGptOAuthStatus(): Promise<ChatGptOAuthStatus | null> {
+    setOauthAction((current) => current ?? "refresh");
+    try {
+      const nextStatus = await bridge.api.getChatGptOAuthStatus();
+      setOauthStatus(nextStatus);
+      return nextStatus;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      appendLog(`Failed to inspect ChatGPT OAuth flow: ${message}`, "error", "api");
+      return null;
+    } finally {
+      setOauthAction((current) => (current === "refresh" ? null : current));
+    }
+  }
+
   function buildRequest(): AgentRunRequest {
     const trimmedTask = task.trim();
     if (!trimmedTask) {
@@ -222,6 +243,7 @@ export function App() {
 
     return {
       task: trimmedTask,
+      hostWindowTitle: document.title.trim() || undefined,
       apiKey: settings.apiKey.trim() || undefined,
       provider: settings.provider,
       automationBackend: settings.automationBackend,
@@ -254,7 +276,14 @@ export function App() {
 
   useEffect(() => {
     void refreshModelCatalog(settings, settings.model);
+    void refreshChatGptOAuthStatus();
   }, []);
+
+  useEffect(() => {
+    if (settings.provider === "codex") {
+      void refreshChatGptOAuthStatus();
+    }
+  }, [settings.provider]);
 
   async function handleRun(): Promise<void> {
     try {
@@ -295,6 +324,48 @@ export function App() {
 
   async function handleStop(): Promise<void> {
     await bridge.api.stop();
+  }
+
+  async function handleStartChatGptOAuth(): Promise<void> {
+    try {
+      setOauthAction("start");
+      const nextStatus = await bridge.api.startChatGptOAuthServer();
+      setOauthStatus(nextStatus);
+      appendLog(`Started ChatGPT OAuth flow at ${nextStatus.issuerBaseUrl}.`, "info", "api");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      appendLog(`Could not start ChatGPT OAuth flow: ${message}`, "error", "api");
+    } finally {
+      setOauthAction(null);
+    }
+  }
+
+  async function handleStopChatGptOAuth(): Promise<void> {
+    try {
+      setOauthAction("stop");
+      const nextStatus = await bridge.api.stopChatGptOAuthServer();
+      setOauthStatus(nextStatus);
+      appendLog("Stopped the ChatGPT OAuth flow managed by this app.", "info", "api");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      appendLog(`Could not stop ChatGPT OAuth flow: ${message}`, "error", "api");
+    } finally {
+      setOauthAction(null);
+    }
+  }
+
+  async function handleOpenChatGptOAuth(target: ChatGptOAuthOpenTarget): Promise<void> {
+    try {
+      setOauthAction("open");
+      await bridge.api.openChatGptOAuth(target);
+      appendLog(`Opened ChatGPT OAuth ${target}.`, "info", "api");
+      await refreshChatGptOAuthStatus();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      appendLog(`Could not open ChatGPT OAuth ${target}: ${message}`, "error", "api");
+    } finally {
+      setOauthAction(null);
+    }
   }
 
   function handleNewChat(): void {
@@ -369,6 +440,8 @@ export function App() {
         customModel={customModel}
         isRunning={isRunning}
         modelMode={modelMode}
+        oauthAction={oauthAction}
+        oauthStatus={oauthStatus}
         settings={settings}
         task={task}
         onAllowWebSearchChange={(checked) =>
@@ -404,9 +477,12 @@ export function App() {
         }
         onModelChoiceChange={handleModelChoiceChange}
         onNewChat={handleNewChat}
+        onOpenChatGptOAuth={handleOpenChatGptOAuth}
         onProviderChange={handleProviderChange}
         onRun={handleRun}
+        onStartChatGptOAuth={handleStartChatGptOAuth}
         onStop={handleStop}
+        onStopChatGptOAuth={handleStopChatGptOAuth}
         onTaskChange={setTask}
         onToolToggle={(tool: AgentToolName, checked: boolean) =>
           setSettings((current) => ({

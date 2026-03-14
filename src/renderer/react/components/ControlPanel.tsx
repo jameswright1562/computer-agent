@@ -2,7 +2,8 @@ import type {
   AgentModelCatalog,
   AgentProvider,
   AgentToolName,
-  AutomationBackend
+  AutomationBackend,
+  ChatGptOAuthStatus
 } from "../../../shared/types";
 import {
   CUSTOM_MODEL_VALUE,
@@ -17,6 +18,8 @@ interface ControlPanelProps {
   customModel: string;
   isRunning: boolean;
   modelMode: "listed" | "custom";
+  oauthAction: "start" | "stop" | "open" | "refresh" | null;
+  oauthStatus: ChatGptOAuthStatus | null;
   settings: StoredSettings;
   task: string;
   onAllowWebSearchChange: (checked: boolean) => void;
@@ -29,9 +32,12 @@ interface ControlPanelProps {
   onMaxTurnsChange: (value: string) => void;
   onModelChoiceChange: (value: string) => void;
   onNewChat: () => void;
+  onOpenChatGptOAuth: (target: "health" | "metadata" | "folder" | "readme") => Promise<void>;
   onProviderChange: (value: AgentProvider) => void;
   onRun: () => Promise<void>;
+  onStartChatGptOAuth: () => Promise<void>;
   onStop: () => Promise<void>;
+  onStopChatGptOAuth: () => Promise<void>;
   onTaskChange: (value: string) => void;
   onToolToggle: (tool: AgentToolName, checked: boolean) => void;
 }
@@ -72,12 +78,38 @@ function apiKeyHint(provider: AgentProvider): string {
   return "Optional if OPENAI_API_KEY is already set in your environment.";
 }
 
+function oauthState(status: ChatGptOAuthStatus | null): "running" | "ready" | "warning" {
+  if (status?.running) {
+    return "running";
+  }
+
+  if (status?.configured) {
+    return "ready";
+  }
+
+  return "warning";
+}
+
+function oauthLabel(status: ChatGptOAuthStatus | null): string {
+  if (!status) {
+    return "Checking";
+  }
+
+  if (status.running) {
+    return status.managedByApp ? "Running here" : "Running";
+  }
+
+  return status.configured ? "Ready" : "Needs setup";
+}
+
 export function ControlPanel({
   bridgeMode,
   catalog,
   customModel,
   isRunning,
   modelMode,
+  oauthAction,
+  oauthStatus,
   settings,
   task,
   onAllowWebSearchChange,
@@ -90,15 +122,19 @@ export function ControlPanel({
   onMaxTurnsChange,
   onModelChoiceChange,
   onNewChat,
+  onOpenChatGptOAuth,
   onProviderChange,
   onRun,
+  onStartChatGptOAuth,
   onStop,
+  onStopChatGptOAuth,
   onTaskChange,
   onToolToggle
 }: ControlPanelProps) {
   const modelSelectValue = modelMode === "custom" ? CUSTOM_MODEL_VALUE : settings.model;
   const showCustomModel = modelMode === "custom";
   const showBaseUrl = settings.provider === "openai-compatible";
+  const showOAuthPanel = settings.provider === "codex";
 
   return (
     <aside className="control-panel">
@@ -201,6 +237,79 @@ export function ControlPanel({
         />
         <small className="field-hint">{apiKeyHint(settings.provider)}</small>
       </label>
+
+      {showOAuthPanel ? (
+        <section className="oauth-card">
+          <div className="oauth-card-header">
+            <div>
+              <strong>Local ChatGPT OAuth flow</strong>
+              <p className="field-hint">
+                Start the bundled OAuth helper, then plug its metadata URL into your
+                ChatGPT action auth settings.
+              </p>
+            </div>
+            <span className="oauth-badge" data-state={oauthState(oauthStatus)}>
+              {oauthLabel(oauthStatus)}
+            </span>
+          </div>
+
+          <div className="oauth-meta">
+            <span>Issuer</span>
+            <code>{oauthStatus?.issuerBaseUrl || "Unavailable"}</code>
+            <span>Metadata</span>
+            <code>{oauthStatus?.metadataUrl || "Unavailable"}</code>
+            <span>Config</span>
+            <code>{oauthStatus?.envPath || "Unavailable"}</code>
+          </div>
+
+          {oauthStatus?.configError ? (
+            <p className="oauth-warning">{oauthStatus.configError}</p>
+          ) : null}
+
+          <div className="oauth-actions">
+            <button
+              className="secondary"
+              type="button"
+              disabled={oauthAction !== null || !oauthStatus?.configured || Boolean(oauthStatus?.running)}
+              onClick={() => {
+                void onStartChatGptOAuth();
+              }}
+            >
+              {oauthAction === "start" ? "Starting..." : "Start OAuth server"}
+            </button>
+            <button
+              className="secondary"
+              type="button"
+              disabled={oauthAction !== null || !oauthStatus?.managedByApp}
+              onClick={() => {
+                void onStopChatGptOAuth();
+              }}
+            >
+              {oauthAction === "stop" ? "Stopping..." : "Stop server"}
+            </button>
+            <button
+              className="ghost"
+              type="button"
+              disabled={oauthAction !== null || !oauthStatus?.metadataUrl}
+              onClick={() => {
+                void onOpenChatGptOAuth("metadata");
+              }}
+            >
+              Open metadata
+            </button>
+            <button
+              className="ghost"
+              type="button"
+              disabled={oauthAction !== null || !oauthStatus?.available}
+              onClick={() => {
+                void onOpenChatGptOAuth("folder");
+              }}
+            >
+              Open folder
+            </button>
+          </div>
+        </section>
+      ) : null}
 
       {showBaseUrl ? (
         <label className="field">
