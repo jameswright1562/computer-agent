@@ -12,7 +12,7 @@ import {
 import type { StoredSettings } from "../types";
 
 interface ControlPanelProps {
-  bridgeMode: "desktop" | "browser-preview";
+  bridgeMode: "desktop" | "browser-server" | "browser-preview";
   catalog: AgentModelCatalog;
   customModel: string;
   isRunning: boolean;
@@ -105,7 +105,7 @@ export function ControlPanel({
       <div className="eyebrow">Desktop Agent</div>
       <h1>Windows Computer Agent</h1>
       <p className="lead">
-        Give the agent a Windows task like “open Steam and launch CS2”, then watch it
+        Give the agent a Windows task like "open Steam and launch CS2", then watch it
         reason, search, and operate the real desktop.
       </p>
 
@@ -113,8 +113,18 @@ export function ControlPanel({
         <div className="preview-banner">
           <strong>Browser preview mode</strong>
           <p>
-            This React UI works in any browser. Real desktop control still requires the
-            Electron host or a custom page that exposes <code>window.agentApi</code>.
+            This page is not connected to the local controller yet. Run <code>npm run web</code>
+            and open the localhost URL it prints to control the desktop from the browser.
+          </p>
+        </div>
+      ) : null}
+
+      {bridgeMode === "browser-server" ? (
+        <div className="preview-banner preview-banner-success">
+          <strong>Browser desktop control is live</strong>
+          <p>
+            This React UI is connected to the local controller over localhost, so browser
+            actions can drive the real desktop without Electron.
           </p>
         </div>
       ) : null}

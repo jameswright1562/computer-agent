@@ -30,7 +30,7 @@ export interface TimelineEntry {
 
 export interface AgentBridge {
   api: AgentDesktopApi;
-  mode: "desktop" | "browser-preview";
+  mode: "desktop" | "browser-server" | "browser-preview";
 }
 
 export interface ScreenshotCardState {

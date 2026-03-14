@@ -11,7 +11,7 @@
     "test:codex-auth": "npm run build && node --test test/codex-real-auth.test.js",
     "start": "npm run clean &&node scripts/start.mjs",
     "dev": "node scripts/dev.mjs",
-    "web": "npm run build && node scripts/web-preview.mjs"
+    "web": "npm run build && node dist/main/main/web/server.js"
   },
   "engines": {
     "node": ">=20"
