@@ -3,6 +3,7 @@ import type { AgentToolName } from "../types/agent";
 import {
   SETTINGS_VERSION,
   STORAGE_KEY,
+  TIMELINE_CATEGORIES,
   TOOL_OPTIONS
 } from "./constants";
 import type { StoredSettings } from "../types/ui";
@@ -41,7 +42,8 @@ export function defaultStoredSettings(
     enabledTools: TOOL_OPTIONS.map((tool) => tool.id),
     model: DEFAULT_MODELS[provider],
     maxTurns: 20,
-    allowWebSearch: true
+    allowWebSearch: true,
+    timeLineCategories: new Set(TIMELINE_CATEGORIES.map((category) => category.id))
   };
 }
 
@@ -79,7 +81,8 @@ export function loadStoredSettings(): StoredSettings {
         typeof parsed.maxTurns === "number" && Number.isFinite(parsed.maxTurns)
           ? parsed.maxTurns
           : 20,
-      allowWebSearch: parsed.allowWebSearch ?? true
+      allowWebSearch: parsed.allowWebSearch ?? true,
+      timeLineCategories: new Set(parsed.timeLineCategories ?? TIMELINE_CATEGORIES.map((category) => category.id))
     };
   } catch {
     return fallback;

@@ -19,6 +19,7 @@ export interface StoredSettings {
   model: string;
   maxTurns: number;
   allowWebSearch: boolean;
+  timeLineCategories: Set<AgentLogCategory>;
 }
 
 export interface TimelineEntry {

@@ -82,7 +82,7 @@ export function App() {
   const [screenshot, setScreenshot] = useState<ScreenshotPayload | null>(null);
   const [finalMessage, setFinalMessage] = useState(INITIAL_FINAL_MESSAGE);
   const [selectedCategories, setSelectedCategories] = useState<Set<AgentLogCategory>>(
-    () => new Set(TIMELINE_CATEGORIES.map((category) => category.id))
+    () => loadStoredSettings().timeLineCategories
   );
   const logCounterRef = useRef(0);
   const modelRequestRef = useRef(0);
@@ -270,7 +270,8 @@ export function App() {
     saveStoredSettings({
       ...settings,
       settingsVersion: SETTINGS_VERSION,
-      model: modelMode === "custom" ? customModel : settings.model
+      model: modelMode === "custom" ? customModel : settings.model,
+      timeLineCategories: selectedCategories
     });
   }, [customModel, modelMode, settings]);
 
@@ -428,6 +429,12 @@ export function App() {
       }
       return next;
     });
+    console.log("Selected timeline categories:", selectedCategories);
+    setSettings({
+      ...settings,
+      timeLineCategories: new Set(selectedCategories)
+    });
+
   }
 
   const isRunning = status === "running";

@@ -1,7 +1,7 @@
 import type { AgentLogCategory, AgentToolName } from "../types/agent";
 
 export const STORAGE_KEY = "windows-computer-agent.settings";
-export const SETTINGS_VERSION = 2;
+export const SETTINGS_VERSION = 3;
 export const DEFAULT_COMPATIBLE_BASE_URL = "https://api.x.ai/v1";
 export const CUSTOM_MODEL_VALUE = "__custom_model__";
 

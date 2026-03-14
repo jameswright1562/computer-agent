@@ -82,7 +82,7 @@ export function App() {
   const [screenshot, setScreenshot] = useState<ScreenshotPayload | null>(null);
   const [finalMessage, setFinalMessage] = useState(INITIAL_FINAL_MESSAGE);
   const [selectedCategories, setSelectedCategories] = useState<Set<AgentLogCategory>>(
-    () => new Set(TIMELINE_CATEGORIES.map((category) => category.id))
+    () => loadStoredSettings().timeLineCategories
   );
   const logCounterRef = useRef(0);
   const modelRequestRef = useRef(0);
