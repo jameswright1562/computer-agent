@@ -1,0 +1,32 @@
+{
+  "name": "computer-agent-ui",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "web:dev": "npm run dev -w @computer-agent-ui/web",
+    "web:build": "npm run build -w @computer-agent-ui/web",
+    "desktop:dev": "concurrently -k \"npm run dev -w @computer-agent-ui/web\" \"wait-on http://localhost:5173 && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 npm run dev -w @computer-agent-ui/desktop\"",
+    "desktop:build": "npm run build -w @computer-agent-ui/web && npm run build -w @computer-agent-ui/desktop",
+    "desktop:start": "npm run start -w @computer-agent-ui/desktop"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^18.2.66",
+    "@types/react-dom": "^18.2.22",
+    "@vitejs/plugin-react": "^4.5.2",
+    "concurrently": "^9.2.1",
+    "cross-env": "^10.1.0",
+    "electron": "^38.0.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "wait-on": "^8.0.5"
+  },
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  }
+}

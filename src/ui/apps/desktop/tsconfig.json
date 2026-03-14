@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "outDir": "dist",
+    "rootDir": "../../../..",
+    "types": [
+      "node",
+      "electron"
+    ]
+  },
+  "include": [
+    "src",
+    "../../../main/**/*.ts",
+    "../../../shared/**/*.ts",
+    "../../packages/shared/src/types/**/*.ts"
+  ]
+}

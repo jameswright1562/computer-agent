@@ -1,0 +1,11 @@
+{
+  "name": "@computer-agent-ui/desktop",
+  "private": true,
+  "version": "0.1.0",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "npm run build && electron dist/main.js",
+    "start": "electron dist/main.js"
+  }
+}
